@@ -1930,7 +1930,356 @@
       ]
     },
     {
-      "name": "6 - Limpeza",
+      "name": "6 - Segurança JWT (Aula 5)",
+      "item": [
+        {
+          "name": "Token válido: claims e validade (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.collectionVariables.get('tokenCliente');",
+                  "const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "pm.test('Payload com id, tipo, nome, emissor, emissão e vencimento', () => {",
+                  "  ['id', 'tipo', 'nome', 'iss', 'iat', 'exp'].forEach((k) => pm.expect(payload).to.have.property(k));",
+                  "  pm.expect(payload.tipo).to.eql('cliente');",
+                  "  pm.expect(payload.exp).to.be.above(payload.iat);",
+                  "});",
+                  "pm.test('Token não carrega senha nem hash', () => { pm.expect(payload).to.not.have.property('senha'); pm.expect(payload).to.not.have.property('senha_hash'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/agendamentos/meus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "agendamentos",
+                "meus"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token adulterado (401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = pm.collectionVariables.get('tokenCliente');",
+                  "// troca o último caractere da assinatura",
+                  "pm.collectionVariables.set('tokenAdulterado', t.slice(0, -1) + (t.slice(-1) === 'A' ? 'B' : 'A'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdulterado}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/agendamentos/meus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "agendamentos",
+                "meus"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token com algoritmo \"none\" e perfil de prestador (401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b64 = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "pm.collectionVariables.set('tokenNone', `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ id: 1, tipo: 'prestador', nome: 'Falso', iss: 'agendafacil-api' })}.`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenNone}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/prestador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "prestador"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token assinado com outra chave (401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b64 = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "const dados = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ id: 1, tipo: 'prestador', nome: 'Falso', iss: 'agendafacil-api', exp: 4102444800 })}`;",
+                  "const assinatura = CryptoJS.HmacSHA256(dados, 'chave-errada').toString(CryptoJS.enc.Base64).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "pm.collectionVariables.set('tokenOutraChave', `${dados}.${assinatura}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOutraChave}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/prestador",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "prestador"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Esquema de autorização incorreto (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Basic dXN1YXJpbzpzZW5oYQ=="
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/agendamentos/meus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "agendamentos",
+                "meus"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rota inexistente sem token: negado por padrão (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rota-que-nao-existe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rota-que-nao-existe"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rota inexistente com token válido (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rota-que-nao-existe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rota-que-nao-existe"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Prestador não acessa rota de cliente (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPrestador}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/agendamentos/1/remarcar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "agendamentos",
+                "1",
+                "remarcar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cliente não acessa rota de prestador (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Erro no formato padrão { erro }', () => pm.expect(pm.response.json().erro).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/servicos/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "servicos",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 - Limpeza",
       "item": [
         {
           "name": "Remover serviço (200)",
