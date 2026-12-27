@@ -1,16 +1,15 @@
 // US01 (cadastro de cliente), US02 (cadastro de prestador) e US03 (login)
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const db = require('../db');
-const config = require('../config');
+const { tokens } = require('../auth');
 const { ErroHttp, rota } = require('../erros');
 const { usuarioPublico } = require('../usuario');
 
 const router = express.Router();
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const gerarToken = (u) => jwt.sign({ id: u.id, tipo: u.tipo, nome: u.nome }, config.jwtSecret, { expiresIn: '8h' });
+const gerarToken = (u) => tokens.gerar(u);
 
 router.post('/registrar', rota(async (req, res) => {
   const { nome, email, senha, tipo, telefone, nomeNegocio, especialidade } = req.body || {};

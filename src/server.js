@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const config = require('./config');
 const { iniciarBanco } = require('./db');
+const { controleDeAcesso } = require('./auth');
 
 const app = express();
 // CORS: o navegador só libera a resposta para as origens listadas em CORS_ORIGIN
@@ -18,6 +19,9 @@ app.use(express.json());
 
 // Usado pelo health check do Render
 app.get('/api/saude', (req, res) => res.json({ status: 'ok' }));
+
+// Autenticação e autorização de todas as rotas /api (políticas em src/politicas.js)
+app.use('/api', controleDeAcesso);
 
 // Cada arquivo de src/routes é montado em /api/<nome-do-arquivo>
 const pastaRotas = path.join(__dirname, 'routes');
